@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dispatch — Claude Code Router</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12161c;
+    --panel: #1a2027;
+    --panel-2: #1f2630;
+    --line: #2a323d;
+    --text: #e9e7e1;
+    --text-dim: #9aa3ad;
+    --text-faint: #626b74;
+    --amber: #e8a23d;   /* haiku */
+    --teal: #4ec9b0;    /* sonnet */
+    --violet: #b18cff;  /* opus */
+    --fable: #ff8a65;   /* orchestrator */
+    --danger: #e15c5c;
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255,138,101,0.07), transparent),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px;}
+
+  /* Header */
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:26px;flex-wrap:wrap;gap:12px;}
+  .brand{display:flex;align-items:baseline;gap:12px;}
+  .brand h1{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin:0;letter-spacing:-0.01em;}
+  .brand .tag{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-faint);}
+  .settings-btn{
+    background:var(--panel);border:1px solid var(--line);color:var(--text-dim);
+    padding:8px 14px;border-radius:var(--radius);font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+    cursor:pointer;transition:.15s;
+  }
+  .settings-btn:hover{border-color:var(--text-faint);color:var(--text);}
+  .settings-btn.warn{border-color:var(--danger);color:var(--danger);}
+
+  /* Settings panel */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-bottom:22px;}
+  .panel h2{font-family:'Space Grotesk',sans-serif;font-size:14px;margin:0 0 14px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  input[type=password], input[type=text], textarea{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:10px 12px;font-family:'IBM Plex Mono',monospace;font-size:13px;
+    width:100%;outline:none;transition:.15s;
+  }
+  input:focus, textarea:focus{border-color:var(--fable);}
+  textarea{font-family:'Inter',sans-serif;font-size:14px;resize:vertical;min-height:90px;line-height:1.5;}
+  .btn{
+    background:var(--fable);color:#1a1008;border:none;font-weight:600;
+    padding:10px 18px;border-radius:8px;font-size:13.5px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .btn:hover{filter:brightness(1.08);}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:var(--text-dim);}
+  .btn-ghost:hover{border-color:var(--text-faint);color:var(--text);}
+  .hint{font-size:12px;color:var(--text-faint);margin-top:8px;line-height:1.5;}
+  .hint a{color:var(--text-dim);}
+
+  /* Composer */
+  .composer{display:flex;flex-direction:column;gap:10px;}
+  .composer-row{display:flex;gap:10px;align-items:flex-start;}
+  .composer-row textarea{flex:1;}
+  select{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text-dim);
+    border-radius:8px;padding:9px 10px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+  }
+
+  /* Task list */
+  .task{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;}
+  .task-head{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;}
+  .task-head:hover{background:var(--panel-2);}
+  .task-prompt{flex:1;font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .chip{
+    font-family:'IBM Plex Mono',monospace;font-size:10.5px;font-weight:600;letter-spacing:.04em;
+    padding:3px 8px;border-radius:99px;border:1px solid; text-transform:uppercase; flex-shrink:0;
+  }
+  .chip-fable{color:var(--fable);border-color:var(--fable);background:rgba(255,138,101,0.08);}
+  .chip-haiku{color:var(--amber);border-color:var(--amber);background:rgba(232,162,61,0.08);}
+  .chip-sonnet{color:var(--teal);border-color:var(--teal);background:rgba(78,201,176,0.08);}
+  .chip-opus{color:var(--violet);border-color:var(--violet);background:rgba(177,140,255,0.08);}
+  .chip-err{color:var(--danger);border-color:var(--danger);background:rgba(225,92,92,0.08);}
+  .status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+  .status-dot.spin{background:var(--fable);animation:pulse 1.1s ease-in-out infinite;}
+  .status-dot.done{background:var(--teal);}
+  .status-dot.err{background:var(--danger);}
+  @keyframes pulse{0%,100%{opacity:.3;}50%{opacity:1;}}
+  .task-time{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-faint);flex-shrink:0;}
+  .caret{color:var(--text-faint);font-size:11px;transition:.2s;flex-shrink:0;}
+  .task.open .caret{transform:rotate(90deg);}
+
+  .task-body{display:none;border-top:1px solid var(--line);padding:16px;}
+  .task.open .task-body{display:block;}
+
+  .section-label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;margin:0 0 8px;}
+  .plan-box{background:var(--panel-2);border:1px solid var(--line);border-left:3px solid var(--fable);border-radius:6px;padding:12px 14px;margin-bottom:16px;font-size:13px;color:var(--text-dim);line-height:1.6;white-space:pre-wrap;}
+  .worker-tag{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;}
+
+  pre{background:#0d1116;border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto;font-family:'IBM Plex Mono',monospace;font-size:12.5px;line-height:1.6;margin:0 0 14px;}
+  code{font-family:'IBM Plex Mono',monospace;}
+  .filename{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--text-faint);margin:14px 0 4px;}
+  .prose{font-size:13.5px;line-height:1.65;color:var(--text-dim);margin-bottom:14px;white-space:pre-wrap;}
+
+  .task-actions{display:flex;gap:8px;margin-top:6px;}
+  .task-actions button{
+    background:transparent;border:1px solid var(--line);color:var(--text-faint);
+    padding:5px 11px;border-radius:6px;font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;
+  }
+  .task-actions button:hover{color:var(--text);border-color:var(--text-faint);}
+
+  .empty{text-align:center;padding:60px 20px;color:var(--text-faint);}
+  .empty .glyph{font-size:28px;margin-bottom:10px;opacity:.5;}
+
+  .ledger{display:flex;gap:18px;margin:20px 0 24px;flex-wrap:wrap;}
+  .ledger-item{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--text-faint);display:flex;align-items:center;gap:7px;}
+  .ledger-dot{width:8px;height:8px;border-radius:50%;}
+
+  ::-webkit-scrollbar{height:8px;width:8px;}
+  ::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>Dispatch</h1>
+      <span class="tag">Fable 5 orchestrates · workers execute</span>
+    </div>
+    <button class="settings-btn" id="settingsBtn">⚙ Settings</button>
+  </header>
+
+  <div class="panel" id="settingsPanel" style="display:none;">
+    <h2>API Key</h2>
+    <div class="row">
+      <input type="password" id="apiKeyInput" placeholder="sk-ant-..." style="flex:1;min-width:220px;">
+      <button class="btn" id="saveKeyBtn">Save locally</button>
+      <button class="btn btn-ghost" id="clearKeyBtn">Clear</button>
+    </div>
+    <p class="hint">
+      Stored only in this browser's <code>localStorage</code> — never sent anywhere but directly from your browser to Anthropic's API. If you host this on GitHub Pages, each visitor enters their own key. Get one at
+      <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a>.
+    </p>
+  </div>
+
+  <div class="ledger">
+    <span class="ledger-item"><span class="ledger-dot" style="background:var(--fable)"></span>Fable 5 — orchestrator</span>
+    <span class="ledger-item"><span class="ledger-dot" style="background:var(--amber)"></span>Haiku 4.5 — simple</span>
+    <span class="ledger-item"><span class="ledger-dot" style="background:var(--teal)"></span>Sonnet 5 — standard</span>
+    <span class="ledger-item"><span class="ledger-dot" style="background:var(--violet)"></span>Opus 4.8 — complex</span>
+  </div>
+
+  <div class="panel">
+    <h2>New task</h2>
+    <div class="composer">
+      <div class="composer-row">
+        <textarea id="taskInput" placeholder="Describe the code you need — e.g. 'build a responsive pricing table component with a monthly/yearly toggle'"></textarea>
+      </div>
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <label class="hint" style="margin:0;">Continue from:</label>
+          <select id="continueSelect">
+            <option value="">New task (no prior context)</option>
+          </select>
+          <label class="hint" style="margin:0;">Worker override:</label>
+          <select id="overrideSelect">
+            <option value="auto">Auto (Fable 5 decides)</option>
+            <option value="claude-haiku-4-5-20251001">Force Haiku 4.5</option>
+            <option value="claude-sonnet-5">Force Sonnet 5</option>
+            <option value="claude-opus-4-8">Force Opus 4.8</option>
+          </select>
+        </div>
+        <button class="btn" id="submitBtn">Dispatch task</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="taskList"></div>
+  <div class="empty" id="emptyState">
+    <div class="glyph">◌</div>
+    No tasks yet. Describe something above and Fable 5 will route it.
+  </div>
+
+</div>
+
+<script>
+const API_URL = "https://api.anthropic.com/v1/messages";
+const ORCHESTRATOR_MODEL = "claude-fable-5";
+const ANALYST_MODEL = "claude-haiku-4-5-20251001";
+const ANALYSIS_THRESHOLD = 500; // chars — above this, Haiku pre-digests the task before Fable sees it
+const WORKERS = {
+  haiku:  { model: "claude-haiku-4-5-20251001", label: "Haiku 4.5",  chip: "chip-haiku"  },
+  sonnet: { model: "claude-sonnet-5",            label: "Sonnet 5",  chip: "chip-sonnet" },
+  opus:   { model: "claude-opus-4-8",            label: "Opus 4.8",  chip: "chip-opus"   },
+};
+
+const $ = (sel) => document.querySelector(sel);
+const taskListEl = $("#taskList");
+const emptyState = $("#emptyState");
+const tasks = [];
+
+// ---------- Settings ----------
+const settingsBtn = $("#settingsBtn");
+const settingsPanel = $("#settingsPanel");
+const apiKeyInput = $("#apiKeyInput");
+
+function getKey(){ return localStorage.getItem("dispatch_api_key") || ""; }
+function refreshSettingsBtn(){
+  settingsBtn.classList.toggle("warn", !getKey());
+  settingsBtn.textContent = getKey() ? "⚙ Settings" : "⚙ Add API key";
+}
+settingsBtn.addEventListener("click", () => {
+  settingsPanel.style.display = settingsPanel.style.display === "none" ? "block" : "none";
+  apiKeyInput.value = getKey();
+});
+$("#saveKeyBtn").addEventListener("click", () => {
+  const v = apiKeyInput.value.trim();
+  if (v) { localStorage.setItem("dispatch_api_key", v); refreshSettingsBtn(); settingsPanel.style.display = "none"; }
+});
+$("#clearKeyBtn").addEventListener("click", () => {
+  localStorage.removeItem("dispatch_api_key"); apiKeyInput.value = ""; refreshSettingsBtn();
+});
+refreshSettingsBtn();
+if (!getKey()) settingsPanel.style.display = "block";
+
+// ---------- API call ----------
+async function callClaude(model, system, userMessage, maxTokens) {
+  const key = getKey();
+  if (!key) throw new Error("No API key saved. Open Settings and add your Anthropic API key.");
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": key,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: maxTokens || 4096,
+      system,
+      messages: [{ role: "user", content: userMessage }],
+    }),
+  });
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try { const j = await res.json(); if (j.error && j.error.message) msg = j.error.message; } catch(e){}
+    throw new Error(msg);
+  }
+  const data = await res.json();
+  return (data.content || []).map(b => b.text || "").join("\n").trim();
+}
+
+const ANALYST_SYSTEM = `You are an intake analyst. You receive a long, possibly rambling feature request for a website and condense it into a clean, structured breakdown for your lead to route and brief from. Do not write any code or make routing decisions — just extract and organize.
+
+Output plain text (no JSON, no code fences) with these sections if relevant:
+Goal: one line on what's being built
+Features: bullet list of every distinct feature/requirement mentioned, kept concrete
+Constraints: tech stack, design, or behavioral constraints mentioned
+Ambiguities: anything underspecified that the implementer will have to assume
+
+Be thorough — don't drop requirements to save space — but cut filler and repetition.`;
+
+const ORCHESTRATOR_SYSTEM = `You are a technical lead who routes coding tasks to the right engineer and briefs them precisely.
+
+You may receive: a raw task description, OR a condensed analyst breakdown of a longer task, OR a follow-up tweak request along with the existing code it applies to. Treat existing code as ground truth for what currently exists.
+
+Decide which tier should implement it:
+- "haiku": trivial/boilerplate — small snippets, single simple component, minor CSS/markup tweaks, no real logic or design decisions
+- "sonnet": standard web dev — a typical component/page/feature with normal logic, styling, and some state
+- "opus": complex — multi-file architecture, tricky state/data flow, performance-sensitive code, or ambiguous requirements needing judgment calls
+
+Then write a tight, specific implementation brief for whichever engineer gets it: file/component structure, key edge cases, conventions to follow, and anything that needs a clarifying assumption spelled out. If existing code was provided, tell the engineer exactly what to change and what to leave alone. Be concrete — the engineer will follow your brief without seeing the original conversation.
+
+Respond with ONLY valid JSON, no markdown fences, no commentary, in this exact shape:
+{"tier": "haiku" | "sonnet" | "opus", "reasoning": "one sentence on why this tier", "brief": "the implementation brief for the worker"}`;
+
+const WORKER_SYSTEM = `You are an expert web developer implementing a task exactly per the brief given to you by your lead. If existing code is provided, edit it in place rather than starting over — preserve everything the brief doesn't ask you to change. Write complete, working, clean code. Use fenced code blocks with a filename comment on the line above each block (e.g. // file: index.html). Keep prose commentary minimal — a one or two sentence intro if useful, then the code.`;
+
+// ---------- Rendering ----------
+function escapeHtml(s){
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function renderWorkerOutput(text){
+  // Split on fenced code blocks ```lang\n...\n```
+  const parts = text.split(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g);
+  let html = "";
+  for (let i = 0; i < parts.length; i += 3) {
+    const prose = parts[i];
+    if (prose && prose.trim()) html += `<div class="prose">${escapeHtml(prose.trim())}</div>`;
+    const lang = parts[i+1];
+    const code = parts[i+2];
+    if (code !== undefined) {
+      const lines = code.split("\n");
+      let filename = "";
+      if (lines[0] && /^\s*(\/\/|#|<!--)\s*file:/i.test(lines[0])) {
+        filename = lines[0].replace(/^\s*(\/\/|#|<!--)\s*file:\s*/i, "").replace(/-->\s*$/,"").trim();
+        lines.shift();
+      }
+      if (filename) html += `<div class="filename">${escapeHtml(filename)}</div>`;
+      html += `<pre><code>${escapeHtml(lines.join("\n").trim())}</code></pre>`;
+    }
+  }
+  return html || `<div class="prose">${escapeHtml(text)}</div>`;
+}
+
+function updateContinueOptions(){
+  const sel = $("#continueSelect");
+  const prevValue = sel.value;
+  const doneTasks = tasks.filter(t => t.status === "done" && t.output);
+  sel.innerHTML = `<option value="">New task (no prior context)</option>` +
+    doneTasks.map(t => `<option value="${t.id}">↳ ${escapeHtml(t.prompt.slice(0,40))}${t.prompt.length>40?'…':''}</option>`).join("");
+  if (doneTasks.some(t => t.id === prevValue)) sel.value = prevValue;
+}
+
+function taskChip(task){
+  if (task.status === "error") return `<span class="chip chip-err">error</span>`;
+  if (task.tier) {
+    const w = WORKERS[task.tier];
+    return `<span class="chip ${w.chip}">${w.label}</span>`;
+  }
+  return `<span class="chip chip-fable">routing…</span>`;
+}
+
+function statusDot(task){
+  if (task.status === "error") return `<span class="status-dot err"></span>`;
+  if (task.status === "done") return `<span class="status-dot done"></span>`;
+  return `<span class="status-dot spin"></span>`;
+}
+
+function render(){
+  emptyState.style.display = tasks.length ? "none" : "block";
+  updateContinueOptions();
+  taskListEl.innerHTML = tasks.slice().reverse().map(t => {
+    const time = t.createdAt.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    let body = "";
+    if (t.status === "error") {
+      body = `<div class="prose" style="color:var(--danger);">${escapeHtml(t.error)}</div>`;
+    } else {
+      if (t.contextFromLabel) {
+        body += `<div class="section-label">Context</div>
+          <div class="plan-box" style="border-left-color:var(--text-faint);">Continuing from: "${escapeHtml(t.contextFromLabel)}"</div>`;
+      }
+      if (t.analysis) {
+        body += `<div class="section-label">Haiku 4.5 — intake analysis</div>
+          <div class="plan-box" style="border-left-color:var(--amber);">${escapeHtml(t.analysis)}</div>`;
+      }
+      if (t.brief) {
+        body += `<div class="section-label">Fable 5 — routing brief${t.reasoning ? " · " + escapeHtml(t.reasoning) : ""}</div>`;
+        body += `<div class="plan-box">${escapeHtml(t.brief)}</div>`;
+      }
+      if (t.tier) {
+        body += `<div class="section-label">${WORKERS[t.tier].label} — output</div>`;
+      }
+      if (t.status === "generating" && !t.output) {
+        body += `<div class="prose">Working…</div>`;
+      } else if (t.output) {
+        body += renderWorkerOutput(t.output);
+        body += `<div class="task-actions">
+          <button data-copy="${t.id}">Copy code</button>
+          <button data-download="${t.id}">Download</button>
+        </div>`;
+      }
+    }
+    return `
+      <div class="task ${t.open ? 'open' : ''}" data-id="${t.id}">
+        <div class="task-head" data-toggle="${t.id}">
+          ${statusDot(t)}
+          <span class="task-prompt">${escapeHtml(t.prompt)}</span>
+          ${taskChip(t)}
+          <span class="task-time">${time}</span>
+          <span class="caret">▶</span>
+        </div>
+        <div class="task-body">${body}</div>
+      </div>`;
+  }).join("");
+
+  taskListEl.querySelectorAll("[data-toggle]").forEach(el => {
+    el.addEventListener("click", () => {
+      const t = tasks.find(x => x.id === el.dataset.toggle);
+      t.open = !t.open;
+      render();
+    });
+  });
+  taskListEl.querySelectorAll("[data-copy]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = tasks.find(x => x.id === el.dataset.copy);
+      navigator.clipboard.writeText(t.output || "");
+      el.textContent = "Copied!";
+      setTimeout(() => el.textContent = "Copy code", 1200);
+    });
+  });
+  taskListEl.querySelectorAll("[data-download]").forEach(el => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const t = tasks.find(x => x.id === el.dataset.download);
+      const blob = new Blob([t.output || ""], {type: "text/plain"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "dispatch-output.txt";
+      a.click();
+    });
+  });
+}
+
+// ---------- Dispatch flow ----------
+async function dispatchTask(prompt, overrideModel, contextFromId){
+  const contextTask = contextFromId ? tasks.find(t => t.id === contextFromId) : null;
+  const existingCode = contextTask ? contextTask.output : "";
+
+  const task = {
+    id: Math.random().toString(36).slice(2),
+    prompt, createdAt: new Date(), open: true,
+    status: "routing", tier: null, brief: "", reasoning: "", analysis: "",
+    contextFromLabel: contextTask ? contextTask.prompt : "",
+    output: "", error: "",
+  };
+  tasks.push(task);
+  render();
+
+  try {
+    const shouldAnalyze = !contextTask && prompt.length > ANALYSIS_THRESHOLD;
+    let orchestratorInput = prompt;
+
+    if (shouldAnalyze) {
+      task.status = "analyzing";
+      render();
+      const analysis = await callClaude(ANALYST_MODEL, ANALYST_SYSTEM, prompt, 900);
+      task.analysis = analysis;
+      orchestratorInput = analysis;
+      render();
+    }
+
+    if (existingCode) {
+      orchestratorInput = `Follow-up tweak request: ${prompt}\n\nExisting code (current state of the site):\n${existingCode}`;
+    }
+
+    let tier, brief = "", reasoning = "";
+    if (overrideModel !== "auto") {
+      tier = Object.keys(WORKERS).find(k => WORKERS[k].model === overrideModel);
+      brief = orchestratorInput;
+    } else {
+      task.status = "routing";
+      render();
+      const raw = await callClaude(ORCHESTRATOR_MODEL, ORCHESTRATOR_SYSTEM, orchestratorInput, 900);
+      let parsed;
+      try { parsed = JSON.parse(raw.replace(/^```json\n?|```$/g, "").trim()); }
+      catch(e){ throw new Error("Orchestrator returned unparseable output: " + raw.slice(0,200)); }
+      tier = WORKERS[parsed.tier] ? parsed.tier : "sonnet";
+      brief = parsed.brief || orchestratorInput;
+      reasoning = parsed.reasoning || "";
+    }
+    task.tier = tier; task.brief = brief; task.reasoning = reasoning;
+    task.status = "generating";
+    render();
+
+    const workerModel = WORKERS[tier].model;
+    let workerPrompt = `Original task: ${prompt}\n\nImplementation brief from your lead:\n${brief}`;
+    if (existingCode) workerPrompt += `\n\nExisting code to edit in place:\n${existingCode}`;
+    const output = await callClaude(workerModel, WORKER_SYSTEM, workerPrompt, 8000);
+    task.output = output;
+    task.status = "done";
+  } catch (err) {
+    task.status = "error";
+    task.error = err.message || String(err);
+  }
+  render();
+}
+
+$("#submitBtn").addEventListener("click", () => {
+  const input = $("#taskInput");
+  const prompt = input.value.trim();
+  if (!prompt) return;
+  const override = $("#overrideSelect").value;
+  const contextFromId = $("#continueSelect").value || null;
+  input.value = "";
+  dispatchTask(prompt, override, contextFromId);
+});
+
+$("#taskInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("#submitBtn").click();
+});
+
+render();
+</script>
+</body>
+</html>
